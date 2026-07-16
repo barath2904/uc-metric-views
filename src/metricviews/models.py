@@ -43,6 +43,7 @@ class WindowSpec(BaseModel):
     order: StrippedStr
     range: StrippedStr
     semiadditive: str | None = None
+    offset: str | None = None
 
 
 class DimensionDef(BaseModel):
@@ -72,6 +73,14 @@ class MeasureDef(BaseModel):
     window: list[WindowSpec] | None = None
 
 
+class RelyConfig(BaseModel):
+    """Optimization hint declaring a guarantee about the join relationship."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    at_most_one_match: bool | None = None
+
+
 class JoinDef(BaseModel):
     """A dimension table joined into the metric view, with optional nested joins."""
 
@@ -82,6 +91,8 @@ class JoinDef(BaseModel):
     on: str | None = None
     using: list[str] | None = None
     joins: list[JoinDef] | None = None
+    cardinality: Literal["many_to_one", "one_to_many"] = "many_to_one"
+    rely: RelyConfig | None = None
 
     @model_validator(mode="after")
     def exactly_one_join_key(self) -> JoinDef:
@@ -106,15 +117,19 @@ class MaterializedViewDef(BaseModel):
     type: Literal["aggregated", "unaggregated"]
     dimensions: list[str] | None = None
     measures: list[str] | None = None
+    # Kept loose (like DimensionDef.format) — Databricks docs show both a
+    # {cols: [...]} form and an {auto: true} shorthand for cluster_by.
+    cluster_by: dict[str, Any] | None = None
+    partition_by: list[str] | None = None
 
 
 class MaterializationConfig(BaseModel):
-    """Experimental — schedule and mode for pre-aggregating the metric view."""
+    """Public Preview — schedule and mode for pre-aggregating the metric view."""
 
     model_config = ConfigDict(extra="forbid")
 
     schedule: str
-    mode: str = "relaxed"
+    mode: Literal["relaxed"] = "relaxed"
     materialized_views: list[MaterializedViewDef] = Field(min_length=1)
 
 
