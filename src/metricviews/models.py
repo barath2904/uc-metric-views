@@ -73,6 +73,16 @@ class MeasureDef(BaseModel):
     window: list[WindowSpec] | None = None
 
 
+class ParameterDef(BaseModel):
+    """Public Preview — a named, query-time-bound parameter."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: StrippedStr
+    data_type: StrippedStr
+    default: Any | None = None
+
+
 class RelyConfig(BaseModel):
     """Optimization hint declaring a guarantee about the join relationship."""
 
@@ -142,6 +152,7 @@ class MetricViewSpec(BaseModel):
     source: str
     comment: str | None = None
     filter: str | None = None
+    parameters: list[ParameterDef] | None = None
     joins: list[JoinDef] | None = None
     # 'fields' is Databricks' preferred term as of the current spec; 'dimensions' is
     # the older, still-accepted key. Both populate this same attribute.

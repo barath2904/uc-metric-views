@@ -296,6 +296,30 @@ def validate_file(yaml_path: str | Path) -> list[YamlValidationError]:
             if measure_name not in known_names
         )
 
+    # 14. Parameters: once one has a default, all following must too
+    if spec.parameters:
+        seen_default = False
+        for p in spec.parameters:
+            if p.default is None and seen_default:
+                errors.append(
+                    YamlValidationError(
+                        name,
+                        f"Parameter '{p.name}' has no default, but an earlier parameter does — "
+                        "once one parameter has a default, all following parameters must too",
+                    )
+                )
+            if p.default is not None:
+                seen_default = True
+
+    # 15. Parameterized metric views cannot be materialized
+    if spec.parameters and spec.materialization:
+        errors.append(
+            YamlValidationError(
+                name,
+                "materialization is not supported on metric views with 'parameters'",
+            )
+        )
+
     return errors
 
 
