@@ -5,7 +5,7 @@
 [![Python](https://img.shields.io/pypi/pyversions/uc-metric-views)](https://pypi.org/project/uc-metric-views/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Generate, validate, and deploy [Databricks Unity Catalog metric views](https://docs.databricks.com/en/sql/language-manual/sql-ref-metric-view.html) from YAML definitions.
+Generate, validate, and deploy [Databricks Unity Catalog metric views](https://docs.databricks.com/aws/en/business-semantics/metric-views/) from YAML definitions.
 
 A metric view is a reusable semantic layer object in Databricks — it defines dimensions, measures, and joins over your tables so that BI tools and Genie can query business metrics consistently without embedding logic in every dashboard.
 
@@ -188,7 +188,7 @@ version: "1.1"
 comment: "NYC taxi trip metrics"
 source: samples.nyctaxi.trips
 
-dimensions:
+fields:
   - name: Pickup Date
     expr: "DATE_TRUNC('DAY', tpep_pickup_datetime)"
   - name: Pickup Zip
@@ -203,30 +203,36 @@ measures:
     expr: "AVG(trip_distance)"
 ```
 
+`fields` is Databricks' preferred term for this section; the older `dimensions` key is still accepted.
+
 More examples in the [`examples/`](examples/) directory — all use the Databricks `samples` catalog available on every workspace. Each file includes a description of what it demonstrates.
 
 ---
 
 ## ✅ Validation Checks
 
-`ucm validate` runs 11 checks on each YAML file. Use `--strict` to treat warnings as errors in CI.
+`ucm validate` runs 15 checks on each YAML file. Use `--strict` to treat warnings and hints as errors in CI.
 
 <details>
-<summary>View all 11 checks</summary>
+<summary>View all 15 checks</summary>
 
 | Severity | Check |
 |----------|-------|
 | 🔴 error | Valid YAML syntax |
-| 🔴 error | Schema validation (required fields, types) |
-| 🔴 error | Version is supported (`"1.1"`) |
-| 🔴 error | Format type is valid |
-| 🔴 error | Synonym count ≤ 10 per column |
-| 🔴 error | Join keys contain no `???` placeholders |
-| 🟡 warning | Source is a fully-qualified table name or SQL query |
-| 🟡 warning | Measures contain aggregate functions |
-| 🟡 warning | `materialization` is an experimental feature |
-| 🟡 warning | `window` measures are an experimental feature |
 | 🟡 warning | Bare `on:` key rewritten (YAML 1.1 parses it as boolean) |
+| 🔴 error | Schema validation (required fields, types, unknown fields) |
+| 🔴 error | `version` is a supported spec version (currently `"1.1"`) |
+| 🔵 hint | `source` is a fully-qualified table name or SQL query |
+| 🟡 warning | Join `source` is a fully-qualified table name |
+| 🔵 hint | Measures contain an aggregate function |
+| 🔵 hint | `materialization` is a Public Preview feature |
+| 🔵 hint | `window` measures are an Experimental feature |
+| 🔴 error | `format` includes a valid `type` key |
+| 🔴/🟡 error/warning | Synonyms: no empty strings (error), no duplicates (warning), ≤ 10 per column (error) |
+| 🔴 error | Join keys contain no `???` placeholders |
+| 🔴 error | Materialized view `dimensions`/`measures` reference declared names |
+| 🔴 error | Parameter defaults: once one parameter has a default, all following must too |
+| 🔴 error | `materialization` is not supported on parameterized metric views |
 
 </details>
 
