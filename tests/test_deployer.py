@@ -150,9 +150,7 @@ class TestDeployFile:
     def test_deploy_file_validates_before_deploying(self, tmp_path: Path):
         """deploy_file must validate — invalid YAML should fail without executing."""
         bad = tmp_path / "bad.yaml"
-        bad.write_text(
-            'version: "1.1"\nsource: cat.sch.tbl\ndimensions:\n  - name: D\n    expr: "c"'
-        )
+        bad.write_text('version: "1.1"\nsource: cat.sch.tbl\n')
         client = MagicMock()
 
         result = deploy_file(client, bad, "cat", "sch", "wh123")
@@ -171,11 +169,9 @@ class TestDeployDirectory:
         assert "No YAML files" in results[0].error  # type: ignore[operator]
 
     def test_skips_files_with_validation_errors(self, tmp_path: Path):
-        # Invalid YAML — missing measures
+        # Invalid YAML — missing both dimensions and measures
         bad = tmp_path / "bad.yaml"
-        bad.write_text(
-            'version: "1.1"\nsource: cat.sch.tbl\ndimensions:\n  - name: D\n    expr: "c"'
-        )
+        bad.write_text('version: "1.1"\nsource: cat.sch.tbl\n')
 
         client = MagicMock()
         results = deploy_directory(client, tmp_path, "cat", "sch", "wh123")

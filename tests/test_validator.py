@@ -18,8 +18,8 @@ class TestValidateFile:
         errors = validate_file(FIXTURES / "star_schema_with_joins.yaml")
         assert not any(e.severity == "error" for e in errors)
 
-    def test_invalid_missing_measures(self):
-        errors = validate_file(FIXTURES / "invalid_missing_measures.yaml")
+    def test_invalid_missing_dimensions_and_measures(self):
+        errors = validate_file(FIXTURES / "invalid_missing_dimensions_and_measures.yaml")
         assert any(e.severity == "error" for e in errors)
 
     def test_window_measures_emit_suggestion(self):
@@ -158,7 +158,8 @@ measures:
         assert "dimensionss" in combined
         assert "dimensions" in combined
 
-    def test_empty_dimensions_gives_readable_error(self, tmp_path):
+    def test_empty_dimensions_alone_is_valid(self, tmp_path):
+        """dimensions/fields and measures are each independently optional."""
         yaml_content = """version: "1.1"
 source: cat.sch.tbl
 dimensions: []
@@ -169,10 +170,21 @@ measures:
         f = tmp_path / "empty_dims.yaml"
         f.write_text(yaml_content)
         errors = validate_file(f)
+        assert not any(e.severity == "error" for e in errors)
+
+    def test_empty_dimensions_and_measures_gives_readable_error(self, tmp_path):
+        yaml_content = """version: "1.1"
+source: cat.sch.tbl
+dimensions: []
+measures: []
+"""
+        f = tmp_path / "empty_both.yaml"
+        f.write_text(yaml_content)
+        errors = validate_file(f)
         errs = [e for e in errors if e.severity == "error"]
         assert len(errs) > 0
         assert not any("input_value" in e.message for e in errs)
-        assert any("dimensions" in e.message.lower() for e in errs)
+        assert any("at least one" in e.message.lower() for e in errs)
 
     def test_typo_in_dimension_field_is_error(self, tmp_path):
         """Unknown field inside a dimension was previously swallowed; must now be an error."""
@@ -460,7 +472,7 @@ measures:
 class TestValidateDirectory:
     def test_validates_all_fixtures(self):
         errors = validate_directory(FIXTURES)
-        # Should find errors (invalid_missing_measures) and warnings
+        # Should find errors (invalid_missing_dimensions_and_measures) and warnings
         assert len(errors) > 0
 
     def test_empty_directory(self, tmp_path):

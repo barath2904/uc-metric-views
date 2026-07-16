@@ -27,21 +27,50 @@ class TestMetricViewSpec:
         assert spec.version == "1.1"
         assert spec.source == "cat.sch.tbl"
 
-    def test_requires_at_least_one_dimension(self):
+    def test_requires_at_least_one_of_dimensions_or_measures(self):
+        with pytest.raises(pydantic.ValidationError, match="At least one"):
+            MetricViewSpec(source="cat.sch.tbl", dimensions=[], measures=[])
+
+    def test_dimensions_only_is_valid(self):
+        """fields/dimensions and measures are each independently optional."""
+        spec = MetricViewSpec(
+            source="cat.sch.tbl", dimensions=[DimensionDef(name="D1", expr="col1")], measures=[]
+        )
+        assert spec.measures == []
+
+    def test_measures_only_is_valid(self):
+        spec = MetricViewSpec(
+            source="cat.sch.tbl", dimensions=[], measures=[MeasureDef(name="M1", expr="SUM(col2)")]
+        )
+        assert spec.dimensions == []
+
+    def test_fields_key_populates_dimensions(self):
+        """'fields' is Databricks' preferred term and an accepted alias for 'dimensions'."""
+        spec = MetricViewSpec(
+            source="cat.sch.tbl",
+            fields=[{"name": "D1", "expr": "col1"}],
+            measures=[MeasureDef(name="M1", expr="SUM(col2)")],
+        )
+        assert spec.dimensions == [DimensionDef(name="D1", expr="col1")]
+
+    def test_both_fields_and_dimensions_keys_rejected(self):
+        """Ambiguous input — specifying both spellings at once is a typo, not intent."""
         with pytest.raises(pydantic.ValidationError):
             MetricViewSpec(
                 source="cat.sch.tbl",
-                dimensions=[],
+                fields=[{"name": "D1", "expr": "col1"}],
+                dimensions=[{"name": "D2", "expr": "col2"}],
                 measures=[MeasureDef(name="M1", expr="SUM(col2)")],
             )
 
-    def test_requires_at_least_one_measure(self):
-        with pytest.raises(pydantic.ValidationError):
-            MetricViewSpec(
-                source="cat.sch.tbl",
-                dimensions=[DimensionDef(name="D1", expr="col1")],
-                measures=[],
-            )
+    def test_bare_numeric_version_coerced_to_string(self):
+        """YAML 'version: 1.1' (unquoted) parses as a float — Databricks' docs use this form."""
+        spec = MetricViewSpec(
+            source="cat.sch.tbl",
+            version=1.1,  # type: ignore[arg-type]
+            dimensions=[DimensionDef(name="D1", expr="col1")],
+        )
+        assert spec.version == "1.1"
 
     def test_rejects_duplicate_names(self):
         with pytest.raises(ValueError, match="Duplicate"):

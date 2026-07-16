@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import AliasChoices, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 
 def _strip_str(v: object) -> object:
@@ -13,8 +13,15 @@ def _strip_str(v: object) -> object:
     return v.strip() if isinstance(v, str) else v
 
 
+def _coerce_version(v: object) -> object:
+    """YAML 'version: 1.1' (unquoted) parses as a float — Databricks' own docs use this form."""
+    return str(v) if isinstance(v, (int, float)) else v
+
+
 # Required string fields: strip whitespace so min_length=1 rejects "   ".
 StrippedStr = Annotated[str, BeforeValidator(_strip_str), Field(min_length=1)]
+
+VersionStr = Annotated[str, BeforeValidator(_coerce_version), Field(min_length=1)]
 
 
 class ColumnRole(str, Enum):
@@ -114,15 +121,19 @@ class MaterializationConfig(BaseModel):
 class MetricViewSpec(BaseModel):
     """1:1 mapping to Databricks metric view YAML spec v1.1."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
-    version: str = "1.1"
+    version: VersionStr = "1.1"
     source: str
     comment: str | None = None
     filter: str | None = None
     joins: list[JoinDef] | None = None
-    dimensions: list[DimensionDef] = Field(min_length=1)
-    measures: list[MeasureDef] = Field(min_length=1)
+    # 'fields' is Databricks' preferred term as of the current spec; 'dimensions' is
+    # the older, still-accepted key. Both populate this same attribute.
+    dimensions: list[DimensionDef] = Field(
+        default_factory=list, validation_alias=AliasChoices("fields", "dimensions")
+    )
+    measures: list[MeasureDef] = Field(default_factory=list)
     materialization: MaterializationConfig | None = None
 
     @model_validator(mode="after")
@@ -131,6 +142,12 @@ class MetricViewSpec(BaseModel):
         dupes = [n for n in names if names.count(n) > 1]
         if dupes:
             raise ValueError(f"Duplicate column names: {set(dupes)}")
+        return self
+
+    @model_validator(mode="after")
+    def at_least_one_of_dimensions_or_measures(self) -> MetricViewSpec:
+        if not self.dimensions and not self.measures:
+            raise ValueError("At least one of 'fields'/'dimensions' or 'measures' is required")
         return self
 
 
