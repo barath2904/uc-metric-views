@@ -12,3 +12,14 @@ materialization:
   materialized_views:
     - name: baseline
       type: unaggregated
+    - name: revenue_by_order_date
+      type: aggregated
+      dimensions:
+        - Order Date
+      measures:
+        - Row Count
+      cluster_by:
+        cols:
+          - Order Date
+      partition_by:
+        - Order Date

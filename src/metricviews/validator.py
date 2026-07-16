@@ -53,7 +53,7 @@ _PYDANTIC_TYPE_MESSAGES: dict[str, str] = {
     "dict_type": "must be a mapping",
     "bool_type": "must be true or false",
     "int_type": "must be an integer",
-    "literal_error": "must be 'aggregated' or 'unaggregated'",
+    "literal_error": "",  # use msg as-is — Pydantic already lists the allowed values
     "value_error": "",  # use msg as-is
 }
 
@@ -194,12 +194,12 @@ def validate_file(yaml_path: str | Path) -> list[YamlValidationError]:
                 )
             )
 
-    # 8. Experimental: materialization (suggestion — valid but advisory)
+    # 8. Public Preview: materialization (suggestion — valid but advisory)
     if spec.materialization:
         errors.append(
             YamlValidationError(
                 name,
-                "materialization is an Experimental feature — behavior may change",
+                "materialization is a Public Preview feature — behavior may change",
                 "suggestion",
             )
         )
@@ -295,6 +295,21 @@ def validate_file(yaml_path: str | Path) -> list[YamlValidationError]:
             for measure_name in mv.measures or []
             if measure_name not in known_names
         )
+
+    # 14. Parameters: once one has a default, all following must too
+    if spec.parameters:
+        seen_default = False
+        for p in spec.parameters:
+            if p.default is None and seen_default:
+                errors.append(
+                    YamlValidationError(
+                        name,
+                        f"Parameter '{p.name}' has no default, but an earlier parameter does — "
+                        "once one parameter has a default, all following parameters must too",
+                    )
+                )
+            if p.default is not None:
+                seen_default = True
 
     return errors
 

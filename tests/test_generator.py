@@ -138,6 +138,17 @@ class TestSpecToYaml:
         yaml_str = spec_to_yaml(spec)
         assert yaml_str.startswith('version: "1.1"')
 
+    def test_output_uses_fields_keyword(self):
+        """Generator emits 'fields:', Databricks' preferred term over 'dimensions:'."""
+        spec = MetricViewSpec(
+            source="cat.sch.tbl",
+            dimensions=[DimensionDef(name="D1", expr="col1")],
+            measures=[MeasureDef(name="M1", expr="SUM(col2)")],
+        )
+        yaml_str = spec_to_yaml(spec)
+        assert "\nfields:\n" in yaml_str
+        assert "dimensions:" not in yaml_str
+
     def test_snowflake_join_nesting_indentation(self):
         """Nested joins (snowflake schema) must have correct indentation."""
         from metricviews.models import JoinDef

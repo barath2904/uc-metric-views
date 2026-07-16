@@ -36,7 +36,7 @@ class TestValidateCommand:
             cli,
             [
                 "validate",
-                str(FIXTURES / "invalid_missing_measures.yaml"),
+                str(FIXTURES / "invalid_missing_dimensions_and_measures.yaml"),
             ],
         )
         assert result.exit_code != 0
@@ -71,7 +71,7 @@ class TestValidateCommand:
         runner = CliRunner()
         result = runner.invoke(
             cli,
-            ["validate", str(FIXTURES / "invalid_missing_measures.yaml")],
+            ["validate", str(FIXTURES / "invalid_missing_dimensions_and_measures.yaml")],
         )
         assert "ERROR" in result.output
 

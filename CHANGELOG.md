@@ -5,6 +5,61 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-07-16
+
+Syncs the YAML spec with Databricks metric view features shipped since v0.2.1 — several
+were previously rejected outright by `ucm validate` (`extra_forbidden`/`string_type`
+errors), confirmed by running Databricks' current documentation examples through the
+validator.
+
+### Added
+
+- `fields` accepted as an alias for `dimensions` — Databricks now calls `fields` the
+  preferred term while keeping `dimensions` as an equivalent key. Specifying both at
+  once is rejected as ambiguous.
+- Top-level `parameters` block (Public Preview) — named, query-time-bound parameters
+- Join `cardinality` (`many_to_one` / `one_to_many`, GA) and `rely.at_most_one_match`
+  join-optimization hint
+- Window measure `offset` field (GA) — powers period-over-period measures (YoY/MoM)
+- Materialization `cluster_by` and `partition_by` fields
+- Validation: parameter defaults must form a contiguous trailing run — once one
+  parameter has a default, all following parameters must too
+- Validation: `MetricViewSpec` now rejects `materialization` combined with
+  `parameters` at construction time (a `model_validator`, alongside the existing
+  duplicate-name and at-least-one-of-dimensions-or-measures checks) rather than as
+  a separate `ucm validate`-only check
+
+### Changed
+
+- `version` now accepts bare numeric YAML (`version: 1.1`, unquoted) in addition to a
+  quoted string — matches every current Databricks documentation example
+- `dimensions`/`fields` and `measures` are now independently optional; at least one is
+  required (previously both were mandatory, which rejected valid fields-only or
+  measures-only metric views)
+- Generator (`ucm generate`) now emits `fields:` instead of `dimensions:`
+- `MaterializationConfig.mode` tightened from `str` to `Literal["relaxed"]`
+- Validator's generic "literal_error" message now uses Pydantic's own message (which
+  already lists the allowed values) instead of a message hardcoded to
+  `'aggregated'`/`'unaggregated'` — that hardcoded text would have mislabeled bad
+  `cardinality`/`mode` values
+- Materialization suggestion copy updated from "Experimental" to "Public Preview",
+  matching its current status
+
+### Fixed
+
+- README linked to a dead Databricks docs URL (404) — updated to the current metric
+  views documentation
+- README's validation-checks count and severity table were stale (said 11 two-tier
+  checks; the validator has run three-tier severity with more checks since v0.2.0) —
+  now lists all 14 checks with accurate severities
+- `version: true` (a YAML boolean) no longer silently coerces to the string `"True"`
+  and fails with a confusing "unsupported version" message — bool is excluded from
+  the numeric-version coercion, restoring the clear "must be a string" error
+- Removed `populate_by_name=True` from `MetricViewSpec`, which did nothing —
+  `AliasChoices("fields", "dimensions")` already includes the field's own name
+
+[0.3.0]: https://github.com/barath2904/uc-metric-views/compare/v0.2.1...v0.3.0
+
 ## [0.2.1] - 2026-03-19
 
 ### Added

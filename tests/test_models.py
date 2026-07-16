@@ -13,6 +13,8 @@ from metricviews.models import (
     MaterializedViewDef,
     MeasureDef,
     MetricViewSpec,
+    ParameterDef,
+    RelyConfig,
     WindowSpec,
 )
 
@@ -27,20 +29,58 @@ class TestMetricViewSpec:
         assert spec.version == "1.1"
         assert spec.source == "cat.sch.tbl"
 
-    def test_requires_at_least_one_dimension(self):
+    def test_requires_at_least_one_of_dimensions_or_measures(self):
+        with pytest.raises(pydantic.ValidationError, match="At least one"):
+            MetricViewSpec(source="cat.sch.tbl", dimensions=[], measures=[])
+
+    def test_dimensions_only_is_valid(self):
+        """fields/dimensions and measures are each independently optional."""
+        spec = MetricViewSpec(
+            source="cat.sch.tbl", dimensions=[DimensionDef(name="D1", expr="col1")], measures=[]
+        )
+        assert spec.measures == []
+
+    def test_measures_only_is_valid(self):
+        spec = MetricViewSpec(
+            source="cat.sch.tbl", dimensions=[], measures=[MeasureDef(name="M1", expr="SUM(col2)")]
+        )
+        assert spec.dimensions == []
+
+    def test_fields_key_populates_dimensions(self):
+        """'fields' is Databricks' preferred term and an accepted alias for 'dimensions'."""
+        spec = MetricViewSpec(
+            source="cat.sch.tbl",
+            fields=[{"name": "D1", "expr": "col1"}],
+            measures=[MeasureDef(name="M1", expr="SUM(col2)")],
+        )
+        assert spec.dimensions == [DimensionDef(name="D1", expr="col1")]
+
+    def test_both_fields_and_dimensions_keys_rejected(self):
+        """Ambiguous input — specifying both spellings at once is a typo, not intent."""
         with pytest.raises(pydantic.ValidationError):
             MetricViewSpec(
                 source="cat.sch.tbl",
-                dimensions=[],
+                fields=[{"name": "D1", "expr": "col1"}],
+                dimensions=[{"name": "D2", "expr": "col2"}],
                 measures=[MeasureDef(name="M1", expr="SUM(col2)")],
             )
 
-    def test_requires_at_least_one_measure(self):
+    def test_bare_numeric_version_coerced_to_string(self):
+        """YAML 'version: 1.1' (unquoted) parses as a float — Databricks' docs use this form."""
+        spec = MetricViewSpec(
+            source="cat.sch.tbl",
+            version=1.1,  # type: ignore[arg-type]
+            dimensions=[DimensionDef(name="D1", expr="col1")],
+        )
+        assert spec.version == "1.1"
+
+    def test_bool_version_rejected_not_coerced(self):
+        """bool is an int subclass — must not be silently coerced to 'True'/'False'."""
         with pytest.raises(pydantic.ValidationError):
             MetricViewSpec(
                 source="cat.sch.tbl",
+                version=True,  # type: ignore[arg-type]
                 dimensions=[DimensionDef(name="D1", expr="col1")],
-                measures=[],
             )
 
     def test_rejects_duplicate_names(self):
@@ -128,6 +168,100 @@ class TestJoinDef:
         )
         assert len(j.joins) == 1
         assert j.joins[0].name == "nation"
+
+
+class TestJoinCardinalityAndRely:
+    def test_cardinality_defaults_to_many_to_one(self):
+        j = JoinDef(name="dim", source="cat.sch.dim", on="a = b")
+        assert j.cardinality == "many_to_one"
+
+    def test_cardinality_one_to_many_accepted(self):
+        j = JoinDef(name="dim", source="cat.sch.dim", on="a = b", cardinality="one_to_many")
+        assert j.cardinality == "one_to_many"
+
+    def test_invalid_cardinality_rejected(self):
+        with pytest.raises(pydantic.ValidationError):
+            JoinDef(name="dim", source="cat.sch.dim", on="a = b", cardinality="one_to_one")
+
+    def test_rely_at_most_one_match(self):
+        j = JoinDef(
+            name="dim",
+            source="cat.sch.dim",
+            on="a = b",
+            rely=RelyConfig(at_most_one_match=True),
+        )
+        assert j.rely.at_most_one_match is True
+
+
+class TestWindowOffset:
+    def test_offset_defaults_to_none(self):
+        w = WindowSpec(order="d", range="trailing 7 day")
+        assert w.offset is None
+
+    def test_offset_accepted(self):
+        w = WindowSpec(order="d", range="current", offset="-12 month")
+        assert w.offset == "-12 month"
+
+
+class TestMaterializedViewLayout:
+    def test_cluster_by_and_partition_by_accepted(self):
+        mv = MaterializedViewDef(
+            name="rollup",
+            type="aggregated",
+            dimensions=["D1"],
+            measures=["M1"],
+            cluster_by={"cols": ["D1"]},
+            partition_by=["D1"],
+        )
+        assert mv.cluster_by == {"cols": ["D1"]}
+        assert mv.partition_by == ["D1"]
+
+    def test_mode_defaults_to_relaxed(self):
+        cfg = MaterializationConfig(
+            schedule="every 6 hours",
+            materialized_views=[MaterializedViewDef(name="baseline", type="unaggregated")],
+        )
+        assert cfg.mode == "relaxed"
+
+    def test_invalid_mode_rejected(self):
+        with pytest.raises(pydantic.ValidationError):
+            MaterializationConfig(
+                schedule="every 6 hours",
+                mode="strict",
+                materialized_views=[MaterializedViewDef(name="baseline", type="unaggregated")],
+            )
+
+
+class TestParameterDef:
+    def test_minimal_parameter(self):
+        p = ParameterDef(name="discount", data_type="double")
+        assert p.default is None
+
+    def test_parameter_with_default(self):
+        p = ParameterDef(name="discount", data_type="double", default=0)
+        assert p.default == 0
+
+    def test_spec_with_parameters(self):
+        spec = MetricViewSpec(
+            source="cat.sch.tbl",
+            parameters=[ParameterDef(name="discount", data_type="double", default=0)],
+            dimensions=[DimensionDef(name="D1", expr="col1")],
+            measures=[MeasureDef(name="M1", expr="SUM((1 - discount) * col2)")],
+        )
+        assert spec.parameters[0].name == "discount"
+
+    def test_materialization_rejected_on_parameterized_spec(self):
+        """Databricks docs: parameterized metric views cannot be materialized."""
+        with pytest.raises(pydantic.ValidationError, match="parameters"):
+            MetricViewSpec(
+                source="cat.sch.tbl",
+                parameters=[ParameterDef(name="discount", data_type="double", default=0)],
+                dimensions=[DimensionDef(name="D1", expr="col1")],
+                materialization=MaterializationConfig(
+                    schedule="every 6 hours",
+                    materialized_views=[MaterializedViewDef(name="baseline", type="unaggregated")],
+                ),
+            )
 
 
 class TestDiscoveredTable:
