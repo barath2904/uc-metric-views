@@ -24,7 +24,10 @@ validator.
 - Materialization `cluster_by` and `partition_by` fields
 - Validation: parameter defaults must form a contiguous trailing run — once one
   parameter has a default, all following parameters must too
-- Validation: materialization is rejected on metric views that define `parameters`
+- Validation: `MetricViewSpec` now rejects `materialization` combined with
+  `parameters` at construction time (a `model_validator`, alongside the existing
+  duplicate-name and at-least-one-of-dimensions-or-measures checks) rather than as
+  a separate `ucm validate`-only check
 
 ### Changed
 
@@ -48,7 +51,12 @@ validator.
   views documentation
 - README's validation-checks count and severity table were stale (said 11 two-tier
   checks; the validator has run three-tier severity with more checks since v0.2.0) —
-  now lists all 15 checks with accurate severities
+  now lists all 14 checks with accurate severities
+- `version: true` (a YAML boolean) no longer silently coerces to the string `"True"`
+  and fails with a confusing "unsupported version" message — bool is excluded from
+  the numeric-version coercion, restoring the clear "must be a string" error
+- Removed `populate_by_name=True` from `MetricViewSpec`, which did nothing —
+  `AliasChoices("fields", "dimensions")` already includes the field's own name
 
 [0.3.0]: https://github.com/barath2904/uc-metric-views/compare/v0.2.1...v0.3.0
 

@@ -311,15 +311,6 @@ def validate_file(yaml_path: str | Path) -> list[YamlValidationError]:
             if p.default is not None:
                 seen_default = True
 
-    # 15. Parameterized metric views cannot be materialized
-    if spec.parameters and spec.materialization:
-        errors.append(
-            YamlValidationError(
-                name,
-                "materialization is not supported on metric views with 'parameters'",
-            )
-        )
-
     return errors
 
 

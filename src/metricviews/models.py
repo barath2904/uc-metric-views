@@ -14,8 +14,12 @@ def _strip_str(v: object) -> object:
 
 
 def _coerce_version(v: object) -> object:
-    """YAML 'version: 1.1' (unquoted) parses as a float — Databricks' own docs use this form."""
-    return str(v) if isinstance(v, (int, float)) else v
+    """YAML 'version: 1.1' (unquoted) parses as a float — Databricks' own docs use this form.
+
+    bool is excluded even though it's an int subclass — 'version: true' should fail
+    the string-type check with a clear message, not silently become "True".
+    """
+    return str(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
 
 
 # Required string fields: strip whitespace so min_length=1 rejects "   ".
@@ -146,7 +150,7 @@ class MaterializationConfig(BaseModel):
 class MetricViewSpec(BaseModel):
     """1:1 mapping to Databricks metric view YAML spec v1.1."""
 
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    model_config = ConfigDict(extra="forbid")
 
     version: VersionStr = "1.1"
     source: str
@@ -174,6 +178,12 @@ class MetricViewSpec(BaseModel):
     def at_least_one_of_dimensions_or_measures(self) -> MetricViewSpec:
         if not self.dimensions and not self.measures:
             raise ValueError("At least one of 'fields'/'dimensions' or 'measures' is required")
+        return self
+
+    @model_validator(mode="after")
+    def no_materialization_on_parameterized_view(self) -> MetricViewSpec:
+        if self.parameters and self.materialization:
+            raise ValueError("materialization is not supported on metric views with 'parameters'")
         return self
 
 

@@ -211,16 +211,16 @@ More examples in the [`examples/`](examples/) directory — all use the Databric
 
 ## ✅ Validation Checks
 
-`ucm validate` runs 15 checks on each YAML file. Use `--strict` to treat warnings and hints as errors in CI.
+`ucm validate` runs 14 checks on each YAML file. Use `--strict` to treat warnings and hints as errors in CI.
 
 <details>
-<summary>View all 15 checks</summary>
+<summary>View all 14 checks</summary>
 
 | Severity | Check |
 |----------|-------|
 | 🔴 error | Valid YAML syntax |
 | 🟡 warning | Bare `on:` key rewritten (YAML 1.1 parses it as boolean) |
-| 🔴 error | Schema validation (required fields, types, unknown fields) |
+| 🔴 error | Schema validation — required fields, types, unknown fields, and structural rules (no duplicate names, at least one of `fields`/`measures`, no `materialization` with `parameters`) |
 | 🔴 error | `version` is a supported spec version (currently `"1.1"`) |
 | 🔵 hint | `source` is a fully-qualified table name or SQL query |
 | 🟡 warning | Join `source` is a fully-qualified table name |
@@ -232,7 +232,6 @@ More examples in the [`examples/`](examples/) directory — all use the Databric
 | 🔴 error | Join keys contain no `???` placeholders |
 | 🔴 error | Materialized view `dimensions`/`measures` reference declared names |
 | 🔴 error | Parameter defaults: once one parameter has a default, all following must too |
-| 🔴 error | `materialization` is not supported on parameterized metric views |
 
 </details>
 

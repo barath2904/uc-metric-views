@@ -74,6 +74,15 @@ class TestMetricViewSpec:
         )
         assert spec.version == "1.1"
 
+    def test_bool_version_rejected_not_coerced(self):
+        """bool is an int subclass — must not be silently coerced to 'True'/'False'."""
+        with pytest.raises(pydantic.ValidationError):
+            MetricViewSpec(
+                source="cat.sch.tbl",
+                version=True,  # type: ignore[arg-type]
+                dimensions=[DimensionDef(name="D1", expr="col1")],
+            )
+
     def test_rejects_duplicate_names(self):
         with pytest.raises(ValueError, match="Duplicate"):
             MetricViewSpec(
@@ -240,6 +249,19 @@ class TestParameterDef:
             measures=[MeasureDef(name="M1", expr="SUM((1 - discount) * col2)")],
         )
         assert spec.parameters[0].name == "discount"
+
+    def test_materialization_rejected_on_parameterized_spec(self):
+        """Databricks docs: parameterized metric views cannot be materialized."""
+        with pytest.raises(pydantic.ValidationError, match="parameters"):
+            MetricViewSpec(
+                source="cat.sch.tbl",
+                parameters=[ParameterDef(name="discount", data_type="double", default=0)],
+                dimensions=[DimensionDef(name="D1", expr="col1")],
+                materialization=MaterializationConfig(
+                    schedule="every 6 hours",
+                    materialized_views=[MaterializedViewDef(name="baseline", type="unaggregated")],
+                ),
+            )
 
 
 class TestDiscoveredTable:
