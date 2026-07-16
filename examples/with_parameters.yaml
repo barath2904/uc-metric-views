@@ -1,0 +1,33 @@
+# Demonstrates parameters (Public Preview) — bind a value at query time so a
+# single metric view can serve multiple variants instead of one-per-variant.
+# Also demonstrates 'fields:', Databricks' preferred term for the grouping
+# section (the older 'dimensions:' key is still accepted).
+#
+# Query with: SELECT MEASURE(`Discounted Revenue`) FROM <view>(discount_rate => 0.1)
+#
+# Deploy:
+#   ucm deploy examples/with_parameters.yaml \
+#     --catalog your_catalog --schema your_schema --warehouse-id YOUR_ID
+#
+version: "1.1"
+comment: "TPC-H order revenue with a query-time discount parameter"
+source: samples.tpch.orders
+
+parameters:
+  - name: discount_rate
+    data_type: double
+    default: 0
+
+fields:
+  - name: Order Date
+    expr: "o_orderdate"
+    comment: "Date the order was placed"
+
+measures:
+  - name: Total Revenue
+    expr: "SUM(o_totalprice)"
+    comment: "Sum of order prices, no discount applied"
+
+  - name: Discounted Revenue
+    expr: "SUM((1 - discount_rate) * o_totalprice)"
+    comment: "Order revenue after applying the discount_rate parameter"

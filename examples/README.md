@@ -11,6 +11,7 @@ For installation, authentication, and full usage see the [main README](../README
 | `basic_single_table.yaml` | Simplest metric view — NYC taxi data, no joins |
 | `star_schema_joins.yaml` | Fact + dimension join (TPC-H orders + customers) |
 | `with_semantic_metadata.yaml` | `display_name`, `format`, `synonyms` for AI/BI tools |
+| `with_parameters.yaml` | Query-time `parameters` (Public Preview) and the `fields:` keyword |
 
 All examples use the `samples` catalog available on every Databricks workspace:
 

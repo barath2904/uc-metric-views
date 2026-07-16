@@ -31,6 +31,24 @@ class TestValidateFile:
         errors = validate_file(FIXTURES / "with_materialization.yaml")
         suggestions = [e for e in errors if e.severity == "suggestion"]
         assert any("materialization" in e.message.lower() for e in suggestions)
+        assert any("public preview" in e.message.lower() for e in suggestions)
+
+    def test_materialization_cluster_by_and_partition_by_are_valid(self):
+        errors = validate_file(FIXTURES / "with_materialization.yaml")
+        assert not any(e.severity == "error" for e in errors)
+
+    def test_fields_keyword_is_valid(self):
+        """'fields:' (Databricks' preferred term) and bare 'version: 1.1' both parse."""
+        errors = validate_file(FIXTURES / "fields_keyword.yaml")
+        assert not any(e.severity == "error" for e in errors)
+
+    def test_parameters_fixture_is_valid(self):
+        errors = validate_file(FIXTURES / "with_parameters.yaml")
+        assert not any(e.severity == "error" for e in errors)
+
+    def test_cardinality_and_rely_fixture_is_valid(self):
+        errors = validate_file(FIXTURES / "with_cardinality_and_rely.yaml")
+        assert not any(e.severity == "error" for e in errors)
 
     def test_nonexistent_file(self):
         errors = validate_file(FIXTURES / "does_not_exist.yaml")
@@ -467,6 +485,68 @@ measures:
         for e in errs:
             assert "input_value" not in e.message
             assert "pydantic.dev" not in e.message
+
+
+class TestParameterValidation:
+    def test_defaults_must_form_trailing_run(self, tmp_path):
+        """Once a parameter has a default, every later parameter must too."""
+        yaml_content = """version: "1.1"
+source: cat.sch.tbl
+parameters:
+  - name: discount
+    data_type: double
+    default: 0
+  - name: region
+    data_type: string
+dimensions:
+  - name: D1
+    expr: "col1"
+"""
+        f = tmp_path / "bad_params.yaml"
+        f.write_text(yaml_content)
+        errors = validate_file(f)
+        errs = [e for e in errors if e.severity == "error"]
+        assert any("default" in e.message.lower() for e in errs)
+
+    def test_all_defaults_or_no_defaults_is_valid(self, tmp_path):
+        yaml_content = """version: "1.1"
+source: cat.sch.tbl
+parameters:
+  - name: discount
+    data_type: double
+  - name: region
+    data_type: string
+dimensions:
+  - name: D1
+    expr: "col1"
+"""
+        f = tmp_path / "ok_params.yaml"
+        f.write_text(yaml_content)
+        errors = validate_file(f)
+        assert not any(e.severity == "error" for e in errors)
+
+    def test_materialization_rejected_on_parameterized_view(self, tmp_path):
+        yaml_content = """version: "1.1"
+source: cat.sch.tbl
+parameters:
+  - name: discount
+    data_type: double
+    default: 0
+dimensions:
+  - name: D1
+    expr: "col1"
+materialization:
+  schedule: every 6 hours
+  mode: relaxed
+  materialized_views:
+    - name: baseline
+      type: unaggregated
+"""
+        f = tmp_path / "bad_materialization.yaml"
+        f.write_text(yaml_content)
+        errors = validate_file(f)
+        errs = [e for e in errors if e.severity == "error"]
+        assert any("parameters" in e.message.lower() for e in errs)
 
 
 class TestValidateDirectory:

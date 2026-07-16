@@ -1,0 +1,20 @@
+version: "1.1"
+source: analytics.gold.dim_customer
+joins:
+  - name: fct_orders
+    source: analytics.gold.fct_orders
+    "on": source.c_custkey = fct_orders.o_custkey
+    cardinality: one_to_many
+  - name: dim_region
+    source: analytics.gold.dim_region
+    "on": source.region_key = dim_region.region_key
+    rely:
+      at_most_one_match: true
+dimensions:
+  - name: Customer Name
+    expr: "source.c_name"
+  - name: Region Name
+    expr: "dim_region.region_name"
+measures:
+  - name: Order Count
+    expr: "COUNT(fct_orders.o_orderkey)"

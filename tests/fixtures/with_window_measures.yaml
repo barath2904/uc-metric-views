@@ -11,3 +11,9 @@ measures:
     window:
       - order: Order Date
         range: trailing 7 day
+  - name: Year Over Year Revenue
+    expr: "SUM(o_totalprice)"
+    window:
+      - order: Order Date
+        range: current
+        offset: "-12 month"
